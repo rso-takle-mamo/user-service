@@ -332,9 +332,64 @@ Authorization: Bearer <token>
 | `JWT_SECRET_KEY` | Yes | JWT signing key (minimum 128 bits) |
 | `VATCHECK_API_KEY` | Yes | API key for VAT validation service |
 | `ASPNETCORE_ENVIRONMENT` | No | Environment (Development/Production) |
+| `KAFKA__BOOTSTRAPSERVERS` | Yes | Kafka bootstrap servers |
+| `KAFKA__CLIENTID` | Yes | Kafka client ID (producer) |
+| `KAFKA__USEREVENTSTOPIC` | Yes | User events topic |
+| `KAFKA__TENANTEVENTSTOPIC` | Yes | Tenant events topic |
+| `KAFKA__PROVIDEREVENTSTOPIC` | Yes | Provider events topic |
+| `KAFKA__CONSUMERGROUPID` | Yes | Kafka consumer group ID (consumer) |
+| `KAFKA__ENABLEAUTOCOMMIT` | Yes | Kafka auto-commit setting |
+| `KAFKA__AUTOOFFSETRESET` | Yes | Kafka auto offset reset |
+| `KAFKA__ACKS` | Yes | Kafka producer acks setting |
+| `KAFKA__ENABLEIDEMPOTENCE` | Yes | Kafka producer idempotence |
+| `KAFKA__MESSAGETIMEOUTMS` | Yes | Kafka message timeout |
+| `KAFKA__REQUESTTIMEOUTMS` | Yes | Kafka request timeout |
 
 ## Health Checks
 
 - `GET /health` - Complete health check including database
 - `GET /health/live` - Basic service liveness check
 - `GET /health/ready` - Readiness check for dependencies
+
+## Kafka Event Publishing
+
+The User Service acts as a **Kafka Producer** for user, tenant, and provider events.
+
+### Published Events
+
+| Event Type | Topic | Trigger | Description |
+|------------|-------|---------|-------------|
+| `CustomerCreatedEvent` | `user-events` | Customer registration | Contains full user profile data |
+| `UserUpdatedEvent` | `user-events` | User profile update | Contains updated user data |
+| `UserDeletedEvent` | `user-events` | Account deletion | Contains only User ID |
+| `TenantCreatedEvent` | `tenant-events` | Tenant creation | Contains full tenant business data |
+| `TenantUpdatedEvent` | `tenant-events` | Tenant update | Contains updated tenant data |
+| `ProviderCreatedEvent` | `provider-events` | Provider registration | Contains user + tenant combined data |
+
+### Producer Configuration
+
+- **Acks**: `all` (strongest durability guarantee)
+- **Idempotence**: `enabled` (prevents duplicate messages)
+- **Message Timeout**: 5000ms
+- **Request Timeout**: 3000ms
+- **Serialization**: JSON with camelCase property naming
+
+### Event Publishing Pattern
+
+Events are published using the transactional pattern:
+```csharp
+return await eventPublisher.PublishEventsAfterCommitAsync(async () =>
+{
+    // Update database
+    var result = await userRepository.CreateAsync(user);
+
+    // Queue event for publishing after commit
+    eventPublisher.AddUserEventToPending(new CustomerCreatedEvent { ... });
+
+    return result;
+});
+```
+
+### Consumer Groups
+
+This service does **NOT** consume any Kafka topics.

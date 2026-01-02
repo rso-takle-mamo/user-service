@@ -208,7 +208,7 @@ public class AuthService(IUserRepository userRepository, IJwtTokenService jwtTok
             newUser.UpdatedAt = DateTime.UtcNow;
             await userRepository.UpdateAsync(newUser);
 
-            // Send single ProviderCreatedEvent with both user and tenant data
+            // Send ProviderCreatedEvent with both user and tenant data for notification service
             // This eliminates race condition between user and tenant creation
             eventPublisher.AddProviderEventToPending(new ProviderCreatedEvent
             {
@@ -221,6 +221,19 @@ public class AuthService(IUserRepository userRepository, IJwtTokenService jwtTok
                 Role = newUser.Role,
 
                 // Tenant data
+                TenantId = tenant.Id,
+                OwnerId = tenant.OwnerId,
+                VatNumber = tenant.VatNumber,
+                BusinessName = tenant.BusinessName,
+                BusinessEmail = tenant.BusinessEmail,
+                BusinessPhone = tenant.BusinessPhone,
+                Address = tenant.Address,
+                Description = tenant.Description
+            });
+
+            // Send TenantCreatedEvent for other services (availability, booking, service-catalog)
+            eventPublisher.AddTenantEventToPending(new TenantCreatedEvent
+            {
                 TenantId = tenant.Id,
                 OwnerId = tenant.OwnerId,
                 VatNumber = tenant.VatNumber,

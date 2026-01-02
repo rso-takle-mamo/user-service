@@ -19,7 +19,6 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IM
             var statusCode = GetStatusCode(exception);
 
             logger.LogError(
-                exception,
                 "GlobalExceptionHandler caught: {ExceptionType}, Message: {ExceptionMessage}, StatusCode: {StatusCode}",
                 exception.GetType().Name,
                 exception.Message,

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Linq;
 using System.Security.Claims;
 
 namespace UserService.Api.Middleware;
@@ -8,8 +9,19 @@ public class RequestResponseLoggingMiddleware(ILogger<RequestResponseLoggingMidd
     private const string CorrelationIdHeaderName = "X-Correlation-ID";
     private const long SlowRequestThresholdMs = 1000;
 
+    private static readonly string[] SkippedPaths = ["/health", "/health/live", "/health/ready", "/metrics"];
+
     public async Task InvokeAsync(HttpContext context, RequestDelegate next)
     {
+        var path = context.Request.Path.Value ?? string.Empty;
+
+        // Skip logging for health checks and metrics
+        if (SkippedPaths.Any(p => path.StartsWith(p, StringComparison.OrdinalIgnoreCase)))
+        {
+            await next(context);
+            return;
+        }
+
         var correlationId = GetOrCreateCorrelationId(context);
         var stopwatch = Stopwatch.StartNew();
 
