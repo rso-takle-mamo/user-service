@@ -30,6 +30,14 @@ public class KafkaProducerService : IKafkaProducerService, IDisposable
             RequestTimeoutMs = _kafkaSettings.RequestTimeoutMs
         };
 
+        if (!string.IsNullOrEmpty(_kafkaSettings.SaslPassword))
+        {
+            producerConfig.SecurityProtocol = ParseSecurityProtocol(_kafkaSettings.SecurityProtocol);
+            producerConfig.SaslMechanism = ParseSaslMechanism(_kafkaSettings.SaslMechanism);
+            producerConfig.SaslUsername = _kafkaSettings.SaslUsername;
+            producerConfig.SaslPassword = _kafkaSettings.SaslPassword;
+        }
+
         _producer = new ProducerBuilder<Null, string>(producerConfig).Build();
     }
 
@@ -40,7 +48,7 @@ public class KafkaProducerService : IKafkaProducerService, IDisposable
             "all" => Acks.All,
             "0" => Acks.None,
             "1" => Acks.Leader,
-            _ => Acks.All // Default
+            _ => Acks.All
         };
     }
 
@@ -74,7 +82,7 @@ public class KafkaProducerService : IKafkaProducerService, IDisposable
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to publish user event {EventType} [EventId: {EventId}]", userEvent.EventType, userEvent.EventId);
-            throw;  // Fail fast - bubble up to caller
+            throw;
         }
     }
 
@@ -108,7 +116,7 @@ public class KafkaProducerService : IKafkaProducerService, IDisposable
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to publish tenant event {EventType} [EventId: {EventId}]", tenantEvent.EventType, tenantEvent.EventId);
-            throw;  // Fail fast - bubble up to caller
+            throw;
         }
     }
 
@@ -142,7 +150,7 @@ public class KafkaProducerService : IKafkaProducerService, IDisposable
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to publish provider event {EventType} [EventId: {EventId}]", providerEvent.EventType, providerEvent.EventId);
-            throw;  // Fail fast - bubble up to caller
+            throw;
         }
     }
 
@@ -150,4 +158,14 @@ public class KafkaProducerService : IKafkaProducerService, IDisposable
     {
         _producer?.Dispose();
     }
+
+    private static SecurityProtocol ParseSecurityProtocol(string protocol)
+        => Enum.TryParse<SecurityProtocol>(protocol, out var parsed)
+            ? parsed
+            : SecurityProtocol.SaslSsl;
+
+    private static SaslMechanism ParseSaslMechanism(string mechanism)
+        => Enum.TryParse<SaslMechanism>(mechanism, out var parsed)
+            ? parsed
+            : SaslMechanism.Plain;
 }

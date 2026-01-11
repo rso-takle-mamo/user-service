@@ -40,7 +40,6 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IM
     {
         return exception switch
         {
-            // Custom domain exceptions
             ValidationException ex => ErrorResponses.CreateValidation(
                 $"Validation failed with {ex.ValidationErrors.Count} field(s).",
                 ex.ValidationErrors
@@ -57,7 +56,6 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IM
             DatabaseOperationException ex => ErrorResponses.Create(ex.ErrorCode, ex.Message),
             VatValidationException ex => ErrorResponses.Create(ex.ErrorCode, ex.Message),
 
-            // Database exceptions
             DbUpdateException ex => ErrorResponses.Create(
                 "DATABASE_ERROR",
                 ex.InnerException?.Message ?? ex.Message
@@ -70,7 +68,6 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IM
     private static int GetStatusCode(Exception exception) =>
         exception switch
         {
-            // Custom domain exceptions
             ValidationException => StatusCodes.Status400BadRequest,
             NotFoundException => StatusCodes.Status404NotFound,
             ConflictException => StatusCodes.Status409Conflict,
@@ -79,7 +76,6 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IM
             DatabaseOperationException => StatusCodes.Status500InternalServerError,
             VatValidationException => StatusCodes.Status503ServiceUnavailable,
 
-            // Database exceptions
             DbUpdateException => StatusCodes.Status400BadRequest,
 
             _ => StatusCodes.Status500InternalServerError

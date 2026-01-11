@@ -19,21 +19,40 @@ public class KafkaHealthCheck(
     {
         try
         {
-            var config = new ProducerConfig
+            var config = new AdminClientConfig
             {
                 BootstrapServers = _kafkaSettings.BootstrapServers,
-                MessageTimeoutMs = 1000
+                SocketTimeoutMs = 5000
             };
 
-            using var producer = new ProducerBuilder<Null, string>(config).Build();
+            if (!string.IsNullOrEmpty(_kafkaSettings.SaslPassword))
+            {
+                config.SecurityProtocol = ParseSecurityProtocol(_kafkaSettings.SecurityProtocol);
+                config.SaslMechanism = ParseSaslMechanism(_kafkaSettings.SaslMechanism);
+                config.SaslUsername = _kafkaSettings.SaslUsername;
+                config.SaslPassword = _kafkaSettings.SaslPassword;
+            }
 
-            // If we can create a producer without exception, Kafka is reachable
-            return Task.FromResult(HealthCheckResult.Healthy("Kafka is reachable"));
+            using var adminClient = new AdminClientBuilder(config).Build();
+
+            adminClient.GetMetadata(TimeSpan.FromSeconds(5));
+
+            return Task.FromResult(HealthCheckResult.Healthy("Kafka broker reachable"));
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Kafka health check failed");
-            return Task.FromResult(HealthCheckResult.Unhealthy("Kafka is not reachable", ex));
+            return Task.FromResult(HealthCheckResult.Unhealthy("Kafka broker not reachable", ex));
         }
     }
+
+    private static SecurityProtocol ParseSecurityProtocol(string protocol)
+        => Enum.TryParse<SecurityProtocol>(protocol, out var parsed)
+            ? parsed
+            : SecurityProtocol.SaslSsl;
+
+    private static SaslMechanism ParseSaslMechanism(string mechanism)
+        => Enum.TryParse<SaslMechanism>(mechanism, out var parsed)
+            ? parsed
+            : SaslMechanism.Plain;
 }
